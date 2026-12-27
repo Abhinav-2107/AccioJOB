@@ -39,7 +39,9 @@ python -m unittest discover -s tests -v
 python evaluate.py /path/to/sample_conversations.jsonl --output eval-results.json
 ```
 
-The evaluator runs the supplied conversation turns through the same local workflow with a simulated TMS. It reports action accuracy and mismatch IDs. For examples with an invalid pincode, the simulator rejects the provided invalid code. This measures action selection, and does not establish address-field accuracy or real delivery success. The pilot pack and tenant keys are deliberately excluded from the repository.
+The evaluator runs the supplied conversation turns through the same local workflow with a simulated TMS. It reports action accuracy, exact structured-field accuracy for reattempts and address updates, and mismatch IDs. For examples with an invalid pincode, the simulator rejects the provided invalid code. These results do not establish real delivery success or performance on unseen conversations. The pilot pack and tenant keys are deliberately excluded from the repository.
+
+On the supplied pack, the local workflow scored 300/300 actions and 152/152 structured reattempt/address outcomes. The same pack informed rule development, so these are development-set results.
 
 ## Container deployment
 
@@ -52,7 +54,7 @@ For a hosted pilot, deploy the container with a persistent volume at `/data` and
 
 ## Workflow and reliability
 
-The poller reads the paginated open feed. The agent uses local multilingual intent and slot extraction, checks pincode serviceability, proposes structured changes and waits for confirmation. Unclear input is redirected to the delivery. Abuse closes the conversation, and STOP records the opt-out and suppresses future messages for that customer in the tenant. After one unanswered reminder, the desk takes over.
+The poller reads the paginated open feed. The agent combines a local Naive Bayes intent model with multilingual rules and slot extraction. The model can select a clarification question, while the rules require structured details and customer confirmation before a write. The agent checks pincode serviceability and proposes changes. Unclear input is redirected to the delivery. Abuse closes the conversation, and STOP records the opt-out and suppresses future messages for that customer in the tenant. After one unanswered reminder, the desk takes over.
 
 TMS calls share a per-key sliding-window limiter. Transient failures and 429 responses are retried with backoff. Each confirmed operation is persisted before the request and uses a stable idempotency key derived from NDR and action. If the response is lost after a successful write, the same operation is retried with the same key. The SQLite timeline records state changes and messages. Address messages and confirmations are redacted in the desk timeline. No customer text is sent to an external model. The TMS receives the structured fields needed for the requested action.
 

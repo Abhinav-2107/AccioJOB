@@ -97,6 +97,23 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.store.get(sid)["state"]["status"], "handoff")
         self.assertEqual(sum(t["kind"] == "agent" for t in self.store.timeline(sid)), 3)
 
+    def test_desk_can_resolve_handoff(self):
+        sid = self.session()
+        self.svc.tick(0)
+        self.svc.tick(0)
+        row = self.store.get(sid)
+        row["state"].update(status="active", human=True)
+        self.store.save(row)
+        self.svc.manual(sid, "prepaid", {})
+        self.assertEqual(self.store.get(sid)["state"]["outcome"], "prepaid")
+
+    def test_refusal_requires_confirmation(self):
+        sid = self.session("CUSTOMER_REFUSED")
+        self.svc.message(sid, "Yes")
+        self.assertFalse(FakeTms.writes)
+        self.svc.message(sid, "Yes, correct")
+        self.assertEqual(self.store.get(sid)["state"]["outcome"], "rto")
+
 
 if __name__ == "__main__":
     unittest.main()

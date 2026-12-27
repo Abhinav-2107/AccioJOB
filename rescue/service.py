@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-from . import agent
+from . import agent, intent
 from .tms import Client, TmsError
 
 
@@ -102,6 +102,10 @@ class Store:
                        (dumps(row["state"]), stamp(), row["id"]))
 
     def create(self, event, key):
+        with self.lock:
+            return self._create(event, key)
+
+    def _create(self, event, key):
         tenant = hashlib.sha256(key.encode()).hexdigest() if key else "demo"
         with self.db() as db:
             existing = db.execute("SELECT id FROM sessions WHERE tenant=? AND ndr=?",
@@ -206,6 +210,8 @@ class Service:
             s = row["state"]
             if not s.get("human") or s["status"] != "active" or self.store.is_opted(s.get("identity")):
                 raise ValueError("An active desk takeover is required")
+            if s.get("operation"):
+                raise ValueError("An earlier write is awaiting reconciliation")
             if action not in self.policy(row)["allowed_actions"]:
                 raise ValueError("Action unavailable for this brand")
             if action == "reattempt":
@@ -325,6 +331,10 @@ class Service:
                 return reply(agent.say(lang, "confirm", detail=detail), action == "address")
             if action == "slot":
                 return reply(agent.say(lang, "slot"))
+            if action == "redirect":
+                hint = intent.predict(text)
+                question = {"slot": "slot", "address": "address", "prepaid": "cod", "rto": "refused"}.get(hint, "redirect")
+                return reply(agent.say(lang, question))
             return reply(agent.say(lang, "redirect"))
 
     def tick(self, seconds=1800):

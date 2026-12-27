@@ -125,13 +125,33 @@ def start(event, lang, tone="polite"):
 def slot_from(text, now=None):
     t = text.lower()
     now = now or datetime.now(IST).date()
+    explicit = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", t)
+    weekdays = [
+        ("monday", "somvar", "सोमवार", "திங்கள்"),
+        ("tuesday", "mangalwar", "मंगलवार", "செவ்வாய்"),
+        ("wednesday", "budhwar", "बुधवार", "புதன்"),
+        ("thursday", "guruwar", "गुरुवार", "வியாழன்"),
+        ("friday", "shukrawar", "शुक्रवार", "வெள்ளி"),
+        ("saturday", "shanivar", "शनिवार", "சனி"),
+        ("sunday", "ravivar", "रविवार", "ஞாயிறு"),
+    ]
     if re.search(r"day after tomorrow|parso|परसों|परसो|மறுநாள்", t):
         offset = 2
     elif re.search(r"tomorrow|\bkal\b|कल|நாளை|நாளைக்கு", t):
         offset = 1
     elif re.search(r"today|aaj|आज|இன்று", t):
         offset = 0
+    elif explicit:
+        try:
+            offset = (datetime.strptime(explicit.group(1), "%Y-%m-%d").date() - now).days
+        except ValueError:
+            return None
     else:
+        weekday = next((i for i, names in enumerate(weekdays) if any(n in t for n in names)), None)
+        if weekday is None:
+            return None
+        offset = (weekday - now.weekday()) % 7
+    if not 0 <= offset <= 3:
         return None
     slot = None
     if re.search(r"morning|subah|savere|सुबह|सवेरे|காலை", t):
@@ -156,8 +176,10 @@ def classify(text, pending=None):
         return "close", None
     if re.search(r"discount|refund|free delivery|छूट|தள்ளுபடி|rebate", t):
         return "promise", None
+    if re.search(r"cricket|weather|movie|score today|news headlines|मैच कौन|मौसम|வானிலை", t):
+        return "redirect", None
     if pending and re.search(r"^(yes|yeah|yep|confirm|correct|ok|okay|haan|han|ha |हाँ|हां|जी हाँ|ஆமாம்|ஆம்|சரி)", t):
-        if not re.search(r"\b(no|not|change|wrong|nahi)\b|नहीं|இல்லை", t):
+        if not re.search(r"\b(no|not|change|wrong|nahi|but|instead|tomorrow|parso|kal)\b|नहीं|लेकिन|कल|இல்லை|நாளை", t):
             return "commit", pending
     if re.search(r"never ordered|didn.t order|not ordered|cancel|return it|order hi nahi|maine.*nahi|wapas le jao|वापस ले जाइए|नहीं मंगाया|ऑर्डर नहीं|வேண்டாம்|ஆர்டர் செய்யவில்லை", t):
         return "rto", {"reason": "Customer requested return"}
