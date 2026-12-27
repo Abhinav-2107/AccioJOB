@@ -10,8 +10,12 @@ from rescue.service import Store, Service, dumps
 from rescue.tms import Client, TmsError
 
 ROOT = Path(__file__).resolve().parent
-DB = os.environ.get("DB_PATH", str(ROOT / "pilot.sqlite3"))
-store = Store(DB)
+DB = os.environ.get("DB_PATH", "/tmp/pilot.sqlite3" if os.environ.get("VERCEL") else str(ROOT / "pilot.sqlite3"))
+if os.environ.get("DATABASE_URL"):
+    from rescue.postgres import PostgresStore
+    store = PostgresStore(os.environ["DATABASE_URL"])
+else:
+    store = Store(DB)
 service = Service(store)
 KEY = os.environ.get("TMS_API_KEY", "")
 EVAL = os.environ.get("EVAL_ENABLED", "").lower() == "true"
@@ -142,6 +146,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": "Invalid request"})
         except TmsError:
             return self.send(503, {"error": "TMS unavailable"})
+
+
+if os.environ.get("VERCEL"):
+    from vercel_web import create_app
+    import sys
+    app = create_app(sys.modules[__name__])
 
 
 if __name__ == "__main__":
