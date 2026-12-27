@@ -2,6 +2,35 @@
 
 A local multilingual delivery-exception agent, TMS integration and live operations desk. The customer chat is available at `/chat/{conversation_id}`. The desk opens at `/`.
 
+## Quick start
+
+```sh
+python app.py
+```
+
+Open http://localhost:8000. The synthetic demo requires no test login. Select a shipment, then use Customer chat to send a reply. The desk supports takeover and confirmed manual outcomes. There are no built-in login accounts.
+
+`.env.example` lists example process variables. The Python app reads the process environment directly. To use the example with Docker, copy it to `.env` and pass `--env-file .env` to `docker run`. Set the sandbox key in your deployment environment for real TMS integration. See [architecture](ARCHITECTURE.md) for the data model and trade-offs.
+
+## Feature status
+
+| Feature | Status |
+| --- | --- |
+| Discovery and rollout notes | Complete |
+| Paginated TMS polling, retries and idempotent writes | Implemented and sandbox write-back tested |
+| Multilingual chat, confirmation and opt-out | Implemented |
+| Desk filters, timeline, takeover and metrics | Implemented |
+| Pincode serviceability and script replies | Implemented |
+| Evaluation hooks and 300-conversation harness | Implemented |
+| Production messaging and account login | Outside pilot scope |
+| Hosted deployment | Container definition supplied, hosting unverified |
+
+## AI usage log
+
+* OpenAI Codex assisted with discovery synthesis, implementation, tests and documentation.
+* The application uses a local Naive Bayes clarification model and multilingual rules. No external LLM receives customer messages.
+* The provided development conversations informed rule refinement. The reported 300/300 action score is a development-set result.
+
 ## Run locally
 
 Python 3.11 or newer is sufficient. No third-party packages or model credentials are required.
